@@ -2,6 +2,8 @@
 
 Interactive, browser-only unit economics planner for the Max Plus SKU. It models one seat per month across Conservative, Medium, and Aggressive presets, with editable assumptions, progressive AIC overage pricing, recovery break-even analysis, and locally persisted scenarios.
 
+**Live:** https://joeingraham.github.io/max-plus-scenario-planner/
+
 ## Run locally
 
 ```bash
