@@ -1,0 +1,173 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_GLOBAL_ASSUMPTIONS,
+  DEFAULT_SCENARIOS,
+} from "./defaults";
+import {
+  calculateProgressiveAicOverage,
+  calculateScenario,
+  getBillableFactor,
+} from "./economics";
+import type { ScenarioAssumptions } from "./types";
+
+describe("Max Plus economics", () => {
+  it("matches all default scenario recovery anchors", () => {
+    const conservative = calculateScenario(
+      DEFAULT_SCENARIOS.conservative,
+      DEFAULT_GLOBAL_ASSUMPTIONS,
+    );
+    const medium = calculateScenario(
+      DEFAULT_SCENARIOS.medium,
+      DEFAULT_GLOBAL_ASSUMPTIONS,
+    );
+    const aggressive = calculateScenario(
+      DEFAULT_SCENARIOS.aggressive,
+      DEFAULT_GLOBAL_ASSUMPTIONS,
+    );
+
+    expect(conservative.recovery.status).toBe("recovered");
+    expect(medium.recovery.status).toBe("recovered");
+    expect(aggressive.recovery.status).toBe("recovered");
+    if (
+      conservative.recovery.status === "recovered" &&
+      medium.recovery.status === "recovered" &&
+      aggressive.recovery.status === "recovered"
+    ) {
+      expect(conservative.recovery.totalUnderlyingCredits).toBeCloseTo(
+        104_832.5,
+        1,
+      );
+      expect(medium.recovery.totalUnderlyingCredits).toBeCloseTo(223_827, 0);
+      expect(aggressive.recovery.totalUnderlyingCredits).toBeCloseTo(
+        466_483,
+        0,
+      );
+    }
+  });
+
+  it("applies exact progressive boundaries at $1k and $3k", () => {
+    const atOneThousand = calculateProgressiveAicOverage(
+      1_000,
+      0.975,
+      0.4,
+      [0.1, 0.15, 0.2],
+      1_000,
+      3_000,
+    );
+    const atThreeThousand = calculateProgressiveAicOverage(
+      3_000,
+      0.975,
+      0.4,
+      [0.1, 0.15, 0.2],
+      1_000,
+      3_000,
+    );
+
+    expect(atOneThousand.map((tier) => tier.grossValue)).toEqual([1_000, 0, 0]);
+    expect(atThreeThousand.map((tier) => tier.grossValue)).toEqual([
+      1_000, 2_000, 0,
+    ]);
+    expect(atThreeThousand[0].revenue).toBeCloseTo(877.5);
+    expect(atThreeThousand[1].revenue).toBeCloseTo(1_657.5);
+  });
+
+  it("stacks Auto and tier discounts multiplicatively", () => {
+    const factor = getBillableFactor(0.25, 0.1);
+    const [tier] = calculateProgressiveAicOverage(
+      100,
+      factor,
+      0.4,
+      [0.1, 0.15, 0.2],
+      1_000,
+      3_000,
+    );
+
+    expect(factor).toBe(0.975);
+    expect(tier.revenue).toBeCloseTo(100 * 0.975 * 0.9);
+    expect(tier.cogs).toBeCloseTo(60);
+  });
+
+  it("prices Actions, Codespaces, and MAI overage to a 20% margin", () => {
+    const scenario: ScenarioAssumptions = {
+      ...DEFAULT_SCENARIOS.conservative,
+      usage: {
+        aicDeductedCredits: 0,
+        actionsMinutes: 8_433,
+        codespacesMinutes: 3_700,
+        maiFaceValue: 100,
+      },
+    };
+    const result = calculateScenario(scenario, DEFAULT_GLOBAL_ASSUMPTIONS);
+
+    for (const key of ["actions", "codespaces", "mai"] as const) {
+      const line = result.contributions.find((item) => item.key === key);
+      expect(line).toBeDefined();
+      if (line) {
+        const overageCogs =
+          key === "mai" ? line.overage * 0.8 : line.overage * 0.01;
+        expect(line.revenue).toBeCloseTo(overageCogs / 0.8);
+      }
+    }
+  });
+
+  it("returns no recovery when GP at the allowance is nonnegative", () => {
+    const scenario = {
+      ...DEFAULT_SCENARIOS.conservative,
+      seatPrice: 1_000,
+      usage: {
+        aicDeductedCredits: 50_000,
+        actionsMinutes: 0,
+        codespacesMinutes: 0,
+        maiFaceValue: 0,
+      },
+    };
+    expect(
+      calculateScenario(scenario, DEFAULT_GLOBAL_ASSUMPTIONS).recovery.status,
+    ).toBe("none");
+  });
+
+  it("returns not recoverable when final-tier marginal GP is nonpositive", () => {
+    const scenario = {
+      ...DEFAULT_SCENARIOS.aggressive,
+      tierDiscounts: [0.5, 0.5, 0.5] as [number, number, number],
+    };
+    expect(
+      calculateScenario(scenario, DEFAULT_GLOBAL_ASSUMPTIONS).recovery.status,
+    ).toBe("not-recoverable");
+  });
+
+  it("returns not recoverable when AIC has no list value", () => {
+    const globals = {
+      ...DEFAULT_GLOBAL_ASSUMPTIONS,
+      aicListValuePerCredit: 0,
+    };
+    expect(
+      calculateScenario(DEFAULT_SCENARIOS.medium, globals).recovery.status,
+    ).toBe("not-recoverable");
+  });
+
+  it("returns not recoverable when editable AIC list value is zero", () => {
+    const globals = {
+      ...DEFAULT_GLOBAL_ASSUMPTIONS,
+      aicListValuePerCredit: 0,
+    };
+    const scenario = {
+      ...DEFAULT_SCENARIOS.conservative,
+      seatPrice: 0,
+    };
+
+    expect(calculateScenario(scenario, globals).recovery.status).toBe(
+      "not-recoverable",
+    );
+  });
+
+  it("stores Codespaces presets as correctly converted minutes", () => {
+    expect(DEFAULT_SCENARIOS.conservative.codespacesAllowanceMinutes).toBe(
+      60 * 60,
+    );
+    expect(DEFAULT_SCENARIOS.medium.codespacesAllowanceMinutes).toBe(90 * 60);
+    expect(DEFAULT_SCENARIOS.aggressive.codespacesAllowanceMinutes).toBe(
+      180 * 60,
+    );
+  });
+});
