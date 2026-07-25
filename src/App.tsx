@@ -30,6 +30,7 @@ import {
 import {
   cloneDefaultGlobals,
   cloneDefaultScenarios,
+  DEFAULT_GLOBAL_ASSUMPTIONS,
   DEFAULT_SCENARIOS,
   SCENARIO_ORDER,
 } from "./defaults";
@@ -42,7 +43,8 @@ import type {
   ScenarioEconomics,
 } from "./types";
 
-const STORAGE_KEY = "max-plus-scenario-planner-v1";
+const STORAGE_KEY = "max-plus-scenario-planner-v2";
+const LEGACY_STORAGE_KEY = "max-plus-scenario-planner-v1";
 const COLORS = ["#7B68EE", "#49CCF9", "#79D9B9", "#FD71AF", "#FFB08E"];
 
 interface PersistedState {
@@ -84,13 +86,22 @@ function loadState(): PersistedState {
     selectedId: "medium",
   };
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const currentState = localStorage.getItem(STORAGE_KEY);
+    const raw = currentState ?? localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     if (!parsed.scenarios || !parsed.globals) return fallback;
     return {
       scenarios: parsed.scenarios,
-      globals: parsed.globals,
+      globals: currentState
+        ? parsed.globals
+        : {
+            ...parsed.globals,
+            actionsCostPerMinute:
+              DEFAULT_GLOBAL_ASSUMPTIONS.actionsCostPerMinute,
+            codespacesCostPerMinute:
+              DEFAULT_GLOBAL_ASSUMPTIONS.codespacesCostPerMinute,
+          },
       selectedId: parsed.selectedId ?? "medium",
     };
   } catch {

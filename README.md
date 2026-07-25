@@ -4,6 +4,8 @@ Interactive, browser-only unit economics planner for the Max Plus SKU. It models
 
 **Live:** https://joeingraham.github.io/max-plus-scenario-planner/
 
+Default Actions and Codespaces COGS are both `$0.001` per minute; all model assumptions remain editable in the app.
+
 ## Run locally
 
 ```bash

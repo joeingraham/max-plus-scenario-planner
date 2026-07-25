@@ -11,6 +11,11 @@ import {
 import type { ScenarioAssumptions } from "./types";
 
 describe("Max Plus economics", () => {
+  it("uses $0.001 per minute for Actions and Codespaces", () => {
+    expect(DEFAULT_GLOBAL_ASSUMPTIONS.actionsCostPerMinute).toBe(0.001);
+    expect(DEFAULT_GLOBAL_ASSUMPTIONS.codespacesCostPerMinute).toBe(0.001);
+  });
+
   it("matches all default scenario recovery anchors", () => {
     const conservative = calculateScenario(
       DEFAULT_SCENARIOS.conservative,
@@ -34,12 +39,12 @@ describe("Max Plus economics", () => {
       aggressive.recovery.status === "recovered"
     ) {
       expect(conservative.recovery.totalUnderlyingCredits).toBeCloseTo(
-        104_832.5,
+        77_983.25,
         1,
       );
-      expect(medium.recovery.totalUnderlyingCredits).toBeCloseTo(223_827, 0);
+      expect(medium.recovery.totalUnderlyingCredits).toBeCloseTo(180_318, 0);
       expect(aggressive.recovery.totalUnderlyingCredits).toBeCloseTo(
-        466_483,
+        344_794,
         0,
       );
     }
@@ -104,7 +109,7 @@ describe("Max Plus economics", () => {
       expect(line).toBeDefined();
       if (line) {
         const overageCogs =
-          key === "mai" ? line.overage * 0.8 : line.overage * 0.01;
+          key === "mai" ? line.overage * 0.8 : line.overage * 0.001;
         expect(line.revenue).toBeCloseTo(overageCogs / 0.8);
       }
     }
@@ -141,8 +146,12 @@ describe("Max Plus economics", () => {
       ...DEFAULT_GLOBAL_ASSUMPTIONS,
       aicListValuePerCredit: 0,
     };
+    const scenario = {
+      ...DEFAULT_SCENARIOS.medium,
+      seatPrice: 0,
+    };
     expect(
-      calculateScenario(DEFAULT_SCENARIOS.medium, globals).recovery.status,
+      calculateScenario(scenario, globals).recovery.status,
     ).toBe("not-recoverable");
   });
 
