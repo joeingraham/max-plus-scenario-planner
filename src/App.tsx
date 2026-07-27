@@ -16,7 +16,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Legend,
   Line,
   LineChart,
@@ -34,7 +33,11 @@ import {
   DEFAULT_SCENARIOS,
   SCENARIO_ORDER,
 } from "./defaults";
-import { buildJCurve, calculateScenario } from "./economics";
+import {
+  buildContributionChartData,
+  buildJCurve,
+  calculateScenario,
+} from "./economics";
 import type {
   GlobalAssumptions,
   RecoveryResult,
@@ -45,7 +48,6 @@ import type {
 
 const STORAGE_KEY = "max-plus-scenario-planner-v2";
 const LEGACY_STORAGE_KEY = "max-plus-scenario-planner-v1";
-const COLORS = ["#7B68EE", "#49CCF9", "#79D9B9", "#FD71AF", "#FFB08E"];
 
 interface PersistedState {
   scenarios: Record<ScenarioId, ScenarioAssumptions>;
@@ -573,11 +575,14 @@ function App() {
   );
   const allowanceUnderlying =
     selectedScenario.aicAllowanceCredits / selectedEconomics.billableFactor;
-  const contributionData = selectedEconomics.contributions.map((line) => ({
-    name: line.label,
-    revenue: line.revenue,
-    cogs: line.cogs,
-  }));
+  const contributionData = useMemo(
+    () => buildContributionChartData(selectedEconomics),
+    [selectedEconomics],
+  );
+  const revenueBaseRadius: [number, number, number, number] =
+    contributionData[0].overageRevenue > 0
+      ? [0, 0, 6, 6]
+      : [6, 6, 0, 0];
 
   const updateScenario = (
     updater: (scenario: ScenarioAssumptions) => ScenarioAssumptions,
@@ -986,16 +991,39 @@ function App() {
             className="chart-panel"
           >
             <div className="chart-copy">
-              Overage revenue by component; all modeled usage COGS included.
+              Seat plus total overage revenue compared with AIC COGS at the
+              selected usage.
             </div>
-            <div className="chart-wrap">
+            <div
+              className="chart-wrap"
+              role="img"
+              aria-label={`${selectedScenario.name} scenario: ${money(
+                contributionData[0].seatRevenue +
+                  contributionData[0].overageRevenue,
+                2,
+              )} total revenue, including ${money(
+                contributionData[0].overageRevenue,
+                2,
+              )} overage revenue, compared with ${money(
+                contributionData[0].aicCogs,
+                2,
+              )} AIC COGS.`}
+            >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={contributionData}
                   margin={{ top: 18, right: 8, bottom: 0, left: 0 }}
+                  barCategoryGap="28%"
+                  barGap={12}
+                  accessibilityLayer
                 >
                   <CartesianGrid stroke="#E8E7ED" strokeDasharray="3 4" vertical={false} />
-                  <XAxis dataKey="name" tickLine={false} axisLine={false} />
+                  <XAxis
+                    dataKey="name"
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fill: "#6E6A78", fontSize: 10 }}
+                  />
                   <YAxis
                     tickFormatter={(value) => money(value)}
                     tickLine={false}
@@ -1005,7 +1033,7 @@ function App() {
                   <Tooltip
                     formatter={(value: number, name: string) => [
                       money(value, 2),
-                      name === "revenue" ? "Revenue" : "COGS",
+                      name,
                     ]}
                     contentStyle={{
                       border: "1px solid #E2E0E9",
@@ -1013,16 +1041,29 @@ function App() {
                     }}
                   />
                   <Legend
-                    formatter={(value) =>
-                      value === "revenue" ? "Revenue" : "COGS"
-                    }
+                    formatter={(value) => value}
                   />
-                  <Bar dataKey="revenue" radius={[5, 5, 0, 0]}>
-                    {contributionData.map((_, index) => (
-                      <Cell key={index} fill={COLORS[index]} />
-                    ))}
-                  </Bar>
-                  <Bar dataKey="cogs" fill="#35313D" radius={[5, 5, 0, 0]} />
+                  <Bar
+                    dataKey="seatRevenue"
+                    name="Seat revenue"
+                    stackId="revenue"
+                    fill="#7B68EE"
+                    radius={revenueBaseRadius}
+                  />
+                  <Bar
+                    dataKey="overageRevenue"
+                    name="Overage revenue"
+                    stackId="revenue"
+                    fill="#49CCF9"
+                    radius={[6, 6, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="aicCogs"
+                    name="AIC COGS"
+                    stackId="aic-cogs"
+                    fill="#FD71AF"
+                    radius={[6, 6, 0, 0]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>

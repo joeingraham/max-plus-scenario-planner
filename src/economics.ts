@@ -286,6 +286,25 @@ export function calculateScenario(
   };
 }
 
+export function buildContributionChartData(economics: ScenarioEconomics) {
+  const seat = economics.contributions.find((line) => line.key === "seat");
+  const aic = economics.contributions.find((line) => line.key === "aic");
+  if (!seat || !aic) {
+    throw new Error("Scenario contributions must include Seat and AIC lines.");
+  }
+
+  return [
+    {
+      name: "Selected scenario",
+      seatRevenue: seat.revenue,
+      overageRevenue: economics.contributions
+        .filter((line) => line.key !== "seat")
+        .reduce((sum, line) => sum + line.revenue, 0),
+      aicCogs: aic.cogs,
+    },
+  ];
+}
+
 export function buildJCurve(
   scenario: ScenarioAssumptions,
   globals: GlobalAssumptions,

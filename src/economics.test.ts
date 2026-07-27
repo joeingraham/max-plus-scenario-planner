@@ -4,6 +4,7 @@ import {
   DEFAULT_SCENARIOS,
 } from "./defaults";
 import {
+  buildContributionChartData,
   calculateProgressiveAicOverage,
   calculateScenario,
   getBillableFactor,
@@ -113,6 +114,26 @@ describe("Max Plus economics", () => {
         expect(line.revenue).toBeCloseTo(overageCogs / 0.8);
       }
     }
+  });
+
+  it("derives one revenue stack adjacent to total AIC COGS", () => {
+    const scenario: ScenarioAssumptions = {
+      ...DEFAULT_SCENARIOS.conservative,
+      usage: {
+        aicDeductedCredits: 150_000,
+        actionsMinutes: 8_433,
+        codespacesMinutes: 3_700,
+        maiFaceValue: 100,
+      },
+    };
+    const result = calculateScenario(scenario, DEFAULT_GLOBAL_ASSUMPTIONS);
+    const chartData = buildContributionChartData(result);
+    const aic = result.contributions.find((line) => line.key === "aic");
+
+    expect(chartData).toHaveLength(1);
+    expect(chartData[0].seatRevenue).toBe(200);
+    expect(chartData[0].overageRevenue).toBeCloseTo(result.revenue - 200);
+    expect(chartData[0].aicCogs).toBeCloseTo(aic?.cogs ?? 0);
   });
 
   it("returns no recovery when GP at the allowance is nonnegative", () => {
