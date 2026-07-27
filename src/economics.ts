@@ -287,21 +287,47 @@ export function calculateScenario(
 }
 
 export function buildContributionChartData(economics: ScenarioEconomics) {
-  const seat = economics.contributions.find((line) => line.key === "seat");
-  const aic = economics.contributions.find((line) => line.key === "aic");
-  if (!seat || !aic) {
-    throw new Error("Scenario contributions must include Seat and AIC lines.");
+  const contributions = Object.fromEntries(
+    economics.contributions.map((line) => [line.key, line]),
+  ) as Partial<Record<ContributionLine["key"], ContributionLine>>;
+  const { seat, aic, actions, codespaces, mai } = contributions;
+  if (!seat || !aic || !actions || !codespaces || !mai) {
+    throw new Error("Scenario contributions must include every modeled line.");
   }
 
+  const overageRevenue = economics.contributions
+    .filter((line) => line.key !== "seat")
+    .reduce((sum, line) => sum + line.revenue, 0);
+  const row = (
+    category: string,
+    values: Partial<{
+      seatRevenue: number;
+      overageRevenue: number;
+      aicCogs: number;
+      actionsCogs: number;
+      codespacesCogs: number;
+      maiCogs: number;
+    }>,
+  ) => ({
+    category,
+    seatRevenue: 0,
+    overageRevenue: 0,
+    aicCogs: 0,
+    actionsCogs: 0,
+    codespacesCogs: 0,
+    maiCogs: 0,
+    ...values,
+  });
+
   return [
-    {
-      name: "Selected scenario",
+    row("Revenue", {
       seatRevenue: seat.revenue,
-      overageRevenue: economics.contributions
-        .filter((line) => line.key !== "seat")
-        .reduce((sum, line) => sum + line.revenue, 0),
-      aicCogs: aic.cogs,
-    },
+      overageRevenue,
+    }),
+    row("AIC", { aicCogs: aic.cogs }),
+    row("Actions", { actionsCogs: actions.cogs }),
+    row("Codespaces", { codespacesCogs: codespaces.cogs }),
+    row("MAI", { maiCogs: mai.cogs }),
   ];
 }
 

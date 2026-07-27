@@ -991,8 +991,8 @@ function App() {
             className="chart-panel"
           >
             <div className="chart-copy">
-              Seat plus total overage revenue compared with AIC COGS at the
-              selected usage.
+              Seat plus total overage revenue alongside modeled COGS by
+              service at the selected usage.
             </div>
             <div
               className="chart-wrap"
@@ -1004,10 +1004,19 @@ function App() {
               )} total revenue, including ${money(
                 contributionData[0].overageRevenue,
                 2,
-              )} overage revenue, compared with ${money(
-                contributionData[0].aicCogs,
+              )} overage revenue; ${money(
+                contributionData[1].aicCogs,
                 2,
-              )} AIC COGS.`}
+              )} AIC COGS; ${money(
+                contributionData[2].actionsCogs,
+                2,
+              )} Actions COGS; ${money(
+                contributionData[3].codespacesCogs,
+                2,
+              )} Codespaces COGS; and ${money(
+                contributionData[4].maiCogs,
+                2,
+              )} MAI COGS.`}
             >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
@@ -1019,7 +1028,7 @@ function App() {
                 >
                   <CartesianGrid stroke="#E8E7ED" strokeDasharray="3 4" vertical={false} />
                   <XAxis
-                    dataKey="name"
+                    dataKey="category"
                     tickLine={false}
                     axisLine={false}
                     tick={{ fill: "#6E6A78", fontSize: 10 }}
@@ -1046,22 +1055,43 @@ function App() {
                   <Bar
                     dataKey="seatRevenue"
                     name="Seat revenue"
-                    stackId="revenue"
+                    stackId="value"
                     fill="#7B68EE"
                     radius={revenueBaseRadius}
                   />
                   <Bar
                     dataKey="overageRevenue"
                     name="Overage revenue"
-                    stackId="revenue"
+                    stackId="value"
                     fill="#49CCF9"
                     radius={[6, 6, 0, 0]}
                   />
                   <Bar
                     dataKey="aicCogs"
                     name="AIC COGS"
-                    stackId="aic-cogs"
+                    stackId="value"
                     fill="#FD71AF"
+                    radius={[6, 6, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="actionsCogs"
+                    name="Actions COGS"
+                    stackId="value"
+                    fill="#79D9B9"
+                    radius={[6, 6, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="codespacesCogs"
+                    name="Codespaces COGS"
+                    stackId="value"
+                    fill="#FFB08E"
+                    radius={[6, 6, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="maiCogs"
+                    name="MAI COGS"
+                    stackId="value"
+                    fill="#9D8FF4"
                     radius={[6, 6, 0, 0]}
                   />
                 </BarChart>

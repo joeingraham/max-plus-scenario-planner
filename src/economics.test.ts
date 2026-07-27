@@ -116,7 +116,7 @@ describe("Max Plus economics", () => {
     }
   });
 
-  it("derives one revenue stack adjacent to total AIC COGS", () => {
+  it("maps stacked revenue and every COGS category in display order", () => {
     const scenario: ScenarioAssumptions = {
       ...DEFAULT_SCENARIOS.conservative,
       usage: {
@@ -128,12 +128,24 @@ describe("Max Plus economics", () => {
     };
     const result = calculateScenario(scenario, DEFAULT_GLOBAL_ASSUMPTIONS);
     const chartData = buildContributionChartData(result);
-    const aic = result.contributions.find((line) => line.key === "aic");
+    const contribution = (key: "aic" | "actions" | "codespaces" | "mai") =>
+      result.contributions.find((line) => line.key === key)?.cogs;
 
-    expect(chartData).toHaveLength(1);
+    expect(chartData.map((row) => row.category)).toEqual([
+      "Revenue",
+      "AIC",
+      "Actions",
+      "Codespaces",
+      "MAI",
+    ]);
     expect(chartData[0].seatRevenue).toBe(200);
     expect(chartData[0].overageRevenue).toBeCloseTo(result.revenue - 200);
-    expect(chartData[0].aicCogs).toBeCloseTo(aic?.cogs ?? 0);
+    expect(chartData[1].aicCogs).toBeCloseTo(contribution("aic") ?? 0);
+    expect(chartData[2].actionsCogs).toBeCloseTo(contribution("actions") ?? 0);
+    expect(chartData[3].codespacesCogs).toBeCloseTo(
+      contribution("codespaces") ?? 0,
+    );
+    expect(chartData[4].maiCogs).toBeCloseTo(contribution("mai") ?? 0);
   });
 
   it("returns no recovery when GP at the allowance is nonnegative", () => {
